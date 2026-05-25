@@ -44,7 +44,7 @@ logic branch_1,branch_2,branch_3;
 
 logic valid_d1, valid_d2, valid_d3, valid_d4;
 logic [11:0] csr_wd_1,csr_wd_2;
-logic [31:0] csr_rd_1,csr_rd_2,csr_rd_3;
+logic [31:0] csr_rd_1,csr_rd_2;
 logic csr_write_en_1,csr_write_en_2,csr_write_en_3;
 
 
@@ -161,7 +161,6 @@ end
 
     csr_rd_1<=csr_rd;
     csr_rd_2<=csr_rd_1;
-    csr_rd_3<=csr_rd_2;
 
    // csr_write_en_1<=csr_write_en;
     csr_write_en_2<=csr_write_en_1;
@@ -289,9 +288,9 @@ else if (valid_d4 &&
             rd,
             rd_data,
             csr_name(instr_d4[31:20]),
-            csr_rd_1
+            csr_rd_2
             );
-
+$display("valid_d4=0x%0d csr_write_en_2=0x%0d csr_rd_2=0x%08x",valid_d4,csr_write_en_2,csr_rd_2);
         end
 
         // CSR only
@@ -304,7 +303,7 @@ else if (valid_d4 &&
             pc_d4,
             instr_d4,
             csr_name(instr_d4[31:20]),
-            csr_rd_1
+            csr_rd_2
             );
 
         end
