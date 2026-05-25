@@ -1,91 +1,3 @@
-/*module trace_log
-(
-    input logic        clk,
-    input logic reset,
-    input logic [31:0] pc,
-    input logic [31:0] instruction,
-    input logic [4:0] rd,
-    input logic [31:0]wb_data,
-
-    //MEM
-
-    input logic mem_write_en,
-    input logic [31:0]mem_addr,
-    input logic [31:0]mem_wdata
-    
-
-);
-
-integer fd;
-string trace_file;
-
-// PIPELINE DELAY
-
-logic [31:0] pc_d1, pc_d2, pc_d3,pc_d4;
-logic [31:0] instr_d1, instr_d2, instr_d3,instr_d4;
-
-
-
-initial begin
-
-    if (!$value$plusargs("trace_file=%s", trace_file)) begin
-        trace_file = "rtl_trace.log";
-    end
-
-    fd = $fopen(trace_file, "w");
-
-    if (fd == 0) begin
-        $display("ERROR: Cannot open trace file");
-        $finish;
-    end
-
-    $display("RTL TRACE FILE = %s", trace_file);
-
-end
-
-
-always @(posedge clk) begin
-
-    pc_d1<= pc;
-    pc_d2 <= pc_d1;
-    pc_d3 <= pc_d2;
-    pc_d4 <=pc_d3;
-
-    instr_d1 <= instruction;
-    instr_d2 <= instr_d1;
-    instr_d3 <= instr_d2;
-    instr_d4<=instr_d3;
-
-end
-
-always @(posedge clk) begin
-    if(!reset) begin
-    $fwrite(fd,"core   0: 0x%08x (0x%08x) x%0d 0x%08x\n",
-            pc_d4,
-            instr_d4,
-            rd,
-            wb_data
-    );
-
-    else if (mem_write_en) begin
-
-            $fwrite(fd,
-                "core   0: 0x%08x (0x%08x) mem 0x%08x 0x%08x\n",
-                pc_d4,
-                instr_d4,
-                mem_addr,
-                mem_wdata
-            );
-
-        end
-end
-
-end
-
-endmodule
-*/
-
-
 module trace_log            (
     input logic        clk,
     input logic        rst,
@@ -116,9 +28,9 @@ module trace_log            (
     input logic [11:0]  csr_wd,
     input logic [31:0]  csr_rd
 
+
+
 );
-
-
 
 
 integer fd;
@@ -132,7 +44,7 @@ logic branch_1,branch_2,branch_3;
 
 logic valid_d1, valid_d2, valid_d3, valid_d4;
 logic [11:0] csr_wd_1,csr_wd_2;
-logic [31:0] csr_rd_1,csr_rd_2;
+logic [31:0] csr_rd_1,csr_rd_2,csr_rd_3;
 logic csr_write_en_1,csr_write_en_2,csr_write_en_3;
 
 
@@ -177,7 +89,7 @@ always @(posedge clk) begin
         branch_3 <= 0;
 
         csr_wd_1 <=0;
-csr_wd_2 <=0;
+        csr_wd_2 <=0;
 
 
 csr_rd_1 <=0;
@@ -194,11 +106,7 @@ else if (!stall) begin
     pc_d1    <= pc;
     instr_d1 <= instruction;
 
-    // ONLY FLUSH KILLS VALID
-
-    //====================================================
-// FETCH CAPTURE
-//====================================================
+    //  FLUSH 
 
 if(flush) begin
 
@@ -206,7 +114,10 @@ if(flush) begin
 
     pc_d1 <= 0;
     instr_d1 <= 32'h00000013; //NOP
-
+    branch_1 <= 0;
+    csr_wd_1 <= 0;
+    csr_rd_1 <= 0;
+    csr_write_en_1  <= 0;
 end
 
 else begin
@@ -215,9 +126,15 @@ else begin
 
     pc_d1 <= pc;
     instr_d1 <= instruction;
+    branch_1      <= branch;
+
+    csr_wd_1       <= csr_wd;
+    csr_rd_1       <= csr_rd;
+    csr_write_en_1 <= csr_write_en;
 
 end
-valid_d2 <= valid_d1;
+
+            valid_d2 <= valid_d1;
             valid_d3 <= valid_d2;
             valid_d4 <= valid_d3;
 
@@ -239,13 +156,14 @@ valid_d2 <= valid_d1;
     branch_2<=branch_1;
     branch_3<=branch_2;
 
-    csr_wd_1<=csr_wd;
+   // csr_wd_1<=csr_wd;
     csr_wd_2<=csr_wd_1;
 
     csr_rd_1<=csr_rd;
     csr_rd_2<=csr_rd_1;
+    csr_rd_3<=csr_rd_2;
 
-    csr_write_en_1<=csr_write_en;
+   // csr_write_en_1<=csr_write_en;
     csr_write_en_2<=csr_write_en_1;
     csr_write_en_3<=csr_write_en_2;
 
@@ -351,7 +269,9 @@ always @(posedge clk) begin
 
          
   // else if (csr_write_en_2) begin
-else if (instr_d4[6:0]==7'b1110011 &&
+else if (valid_d4 &&
+         csr_write_en_2 &&
+    instr_d4[6:0]==7'b1110011 &&
          instr_d4[14:12]!=3'b000) begin
 
     
@@ -369,7 +289,7 @@ else if (instr_d4[6:0]==7'b1110011 &&
             rd,
             rd_data,
             csr_name(instr_d4[31:20]),
-            csr_rd_2
+            csr_rd_1
             );
 
         end
@@ -384,21 +304,18 @@ else if (instr_d4[6:0]==7'b1110011 &&
             pc_d4,
             instr_d4,
             csr_name(instr_d4[31:20]),
-            csr_rd_2
+            csr_rd_1
             );
 
         end
 
     end
 
-    // =================================================
-// READ ONLY CSR
-// (csrr, csrrc x0, csrrci 0 ...)
-// =================================================
+    
 
 else begin
 
-    // Has GPR write
+    //  GPR write
     if(regwrite && (rd!=0)) begin
 
         $fwrite(fd,

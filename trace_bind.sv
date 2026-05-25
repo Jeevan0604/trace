@@ -17,5 +17,5 @@ bind rv32i_core trace_log u_trace_log   (
     .mem_wdata(data_from_mem),
     .csr_write_en(csr_write_en_o),
     .csr_wd(csr_addr_o),
-    .csr_rd(csr_write_data_o)
+    .csr_rd(csr_read_data_i)
 );
